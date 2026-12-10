@@ -1,0 +1,82 @@
+
+name: rashiba-lab
+
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:12.3
+    container_name: jellyfin
+    user: "1000:1000"
+    group_add:
+      - "992"
+    restart: unless-stopped
+
+    ports:
+      - "8096:8096"
+
+    networks:
+      - jellyfin_net
+
+    volumes:
+      - ${DATA_DIR:?set DATA_DIR in .env}/config:/config
+      - ${DATA_DIR:?set DATA_DIR in .env}/cache:/cache
+      - type: bind
+        source: /mnt/jellyfin-media/media
+        target: /media
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/jellyfin-archive
+        target: /archive
+        read_only: true
+        bind:
+          create_host_path: false
+    devices:
+      - /dev/dri:/dev/dri
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      UMASK: "002"
+      TZ: Asia/Jerusalem
+      WEBUI_PORT: "8095"
+    ports:
+      - "127.0.0.1:8095:8095"
+    volumes:
+      - ${DATA_DIR:?set DATA_DIR in .env}/qbittorrent-config:/config
+      - type: bind
+        source: /mnt/jellyfin-media/media
+        target: /media
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /mnt/jellyfin-media/media/downloads
+        target: /downloads
+        bind:
+          create_host_path: false
+
+  qui:
+    image: ghcr.io/autobrr/qui:latest
+    container_name: qui
+    restart: unless-stopped
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      UMASK: "002"
+      TZ: Asia/Jerusalem
+    ports:
+      - "127.0.0.1:7476:7476"
+    volumes:
+      - ${DATA_DIR:?set DATA_DIR in .env}/qui:/config
+    depends_on:
+      - qbittorrent
+
+
+networks:
+  jellyfin_net:
+    external: true
+    name: jellyfin-migration-net
+

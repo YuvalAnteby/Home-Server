@@ -1,0 +1,75 @@
+name: Deploy my-salary
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'stacks/my-salary/**'
+      - '.github/workflows/deploy-my-salary.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-my-salary
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: stacks/my-salary
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Test
+        run: |
+          npm test
+          bash test/deploy.test.sh
+      - name: Build and publish private image
+        id: publish
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          app_image=ghcr.io/yuvalanteby/my-salary
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$app_image:$GITHUB_SHA" .
+          docker tag "$app_image:$GITHUB_SHA" "$app_image:main"
+          docker push "$app_image:$GITHUB_SHA"
+          docker push "$app_image:main"
+          app_ref=$(docker image inspect --format '{{index .RepoDigests 0}}' "$app_image:$GITHUB_SHA")
+          printf 'image=%s\n' "$app_ref" >> "$GITHUB_OUTPUT"
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          : "${SSH_PRIVATE_KEY:?Set the SSH_PRIVATE_KEY repository secret}"
+          : "${SSH_KNOWN_HOSTS:?Set the SSH_KNOWN_HOSTS repository secret}"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+          ssh-keygen -y -P '' -f ~/.ssh/id_ed25519 > /dev/null
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:my-salary-ci
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          APP_IMAGE: ${{ steps.publish.outputs.image }}
+        run: |
+          : "${DEPLOY_HOST:?Set the DEPLOY_HOST repository secret}"
+          tailscale ping "${DEPLOY_HOST#*@}" > /dev/null
+          bash scripts/deploy.sh

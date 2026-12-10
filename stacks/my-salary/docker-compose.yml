@@ -1,0 +1,16 @@
+name: my-salary 
+services:
+  my_salary:
+    container_name : my_salary
+    build: .
+    ports: ["3500:3500"]
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?set APP_PASSWORD in .env}
+    volumes: ["./data:/data"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3500/api/settings').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 10s

@@ -1,0 +1,27 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Runtime data: lives outside the repo, ignored in case it ends up here
+data/
+config/
+cache/
+backups/
+qbittorrent-config/
+qui/
+*.db
+*.db-shm
+*.db-wal
+
+# Build output
+node_modules/
+__pycache__/
+*.pyc
+venv/
+.venv/
+build/
+dist/
+dist-linux/
+*.exe
+*.log

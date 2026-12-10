@@ -1,0 +1,6 @@
+[Unit]
+Description=Recover Jellyfin after media drive reconnects
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl start jellyfin-compose.service

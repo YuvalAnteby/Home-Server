@@ -1,0 +1,14 @@
+[Unit]
+Description=Home server Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=youruser
+WorkingDirectory=/opt/telegram_bot
+ExecStart=/opt/telegram_bot/main
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
