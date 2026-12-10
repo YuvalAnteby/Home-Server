@@ -9,6 +9,7 @@ data, passwords and tokens stay on the server.
 | [stacks/my-salary](stacks/my-salary) | Shift and salary tracker | Docker Compose, deployed by GitHub Actions |
 | [stacks/telegram-bot](stacks/telegram-bot) | Server status bot | systemd, deployed by GitHub Actions |
 | [host/systemd](host/systemd) | Boot and recovery units for the media stack | systemd |
+| [host/network-watchdog](host/network-watchdog) | Reconnects or reboots when the internet is down | systemd timer |
 
 Never commit `.env` files, databases or config folders. Each stack has a `.env.example`
 where it needs one.

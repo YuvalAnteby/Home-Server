@@ -1,0 +1,8 @@
+[Unit]
+Description=Reconnect or reboot when the internet stays unreachable
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wifi-watchdog.sh
+TimeoutStartSec=5min
