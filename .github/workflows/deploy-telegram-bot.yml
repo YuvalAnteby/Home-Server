@@ -1,0 +1,67 @@
+name: Deploy telegram-bot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'stacks/telegram-bot/**'
+      - '.github/workflows/deploy-telegram-bot.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-telegram-bot
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: stacks/telegram-bot
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test
+        run: |
+          pip install -q -r requirements.txt
+          python test_docker_events.py
+          bash test/deploy.test.sh
+      # bookworm's glibc matches what the server can run (see build_linux.ps1)
+      - name: Build
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src python:3.12-slim-bookworm bash -c '
+            apt-get update -qq && apt-get install -y -qq binutils &&
+            pip install -q -r requirements.txt pyinstaller &&
+            pyinstaller --noconfirm --distpath dist-linux --workpath /tmp/build main.spec'
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          : "${SSH_PRIVATE_KEY:?Set the SSH_PRIVATE_KEY repository secret}"
+          : "${SSH_KNOWN_HOSTS:?Set the SSH_KNOWN_HOSTS repository secret}"
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:my-salary-ci
+      - name: Deploy over SSH
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          : "${DEPLOY_HOST:?Set the DEPLOY_HOST repository secret}"
+          tailscale ping "${DEPLOY_HOST#*@}" > /dev/null
+          bash scripts/deploy.sh

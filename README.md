@@ -7,7 +7,7 @@ data, passwords and tokens stay on the server.
 | --- | --- | --- |
 | [stacks/media](stacks/media) | Jellyfin, qBittorrent, qui | Docker Compose |
 | [stacks/my-salary](stacks/my-salary) | Shift and salary tracker | Docker Compose, deployed by GitHub Actions |
-| [stacks/telegram-bot](stacks/telegram-bot) | Server status bot | systemd |
+| [stacks/telegram-bot](stacks/telegram-bot) | Server status bot | systemd, deployed by GitHub Actions |
 | [host/systemd](host/systemd) | Boot and recovery units for the media stack | systemd |
 
 Never commit `.env` files, databases or config folders. Each stack has a `.env.example`
